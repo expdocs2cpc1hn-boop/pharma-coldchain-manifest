@@ -696,7 +696,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5v
 
 /* DẤU PHIÊN BẢN — để biết chắc web đang chạy file nào, khỏi phải đoán xem đã up
    đúng bản mới chưa. Hiện ở bảng "🛡️ Bảo mật" và in ra console lúc mở trang. */
-const APP_VERSION = 'v71 · 2026-10-15 · tên trùng cả sân bay lẫn cảng biển (Entebbe...): lấy đúng mục theo loại hình đang chọn';
+const APP_VERSION = 'v73 · 2026-12-04 · tên cảng có ngoặc đơn (Tamatave (Toamasina)...): tra riêng từng tên trong/ngoài ngoặc; thêm Toamasina';
 console.log('%c[TUYẾN LẠNH] Phiên bản đang chạy: ' + APP_VERSION, 'color:#5bd9e8;font-weight:bold');
 
 /* Tên bảng và kho file — phải khớp với 01-tao-bang.sql */
@@ -1804,6 +1804,7 @@ const KNOWN_PORTS = [
   {keys:['grenada'], lat:12.1129, lon:-61.6794, label:'Grenada'},
   {keys:['guadeloupe'], lat:16.2442, lon:-61.5438, label:'Guadeloupe'},
   {keys:['guyana'], lat:4.6821, lon:-58.9135, label:'Guyana'},
+  {keys:['port au prince','port-au-prince'], lat:18.5944, lon:-72.3074, label:'Port-au-Prince, Haiti'},
   {keys:['haiti'], lat:18.8835, lon:-72.8929, label:'Haiti'},
   {keys:['honduras'], lat:14.7404, lon:-86.4925, label:'Honduras'},
   {keys:['jamaica'], lat:18.1221, lon:-77.3036, label:'Jamaica'},
@@ -1859,6 +1860,7 @@ const KNOWN_PORTS = [
   {keys:['tanzania'], lat:-6.3558, lon:34.8183, label:'Tanzania'},
   {keys:['zambia'], lat:-13.1628, lon:27.7552, label:'Zambia'},
   {keys:['zimbabwe'], lat:-18.9270, lon:29.7178, label:'Zimbabwe'},
+  {keys:['tamatave','toamasina'], lat:-18.1492, lon:49.4023, label:'Toamasina, Madagascar'},
   {keys:['madagascar'], lat:-19.0416, lon:46.6849, label:'Madagascar'},
   {keys:['mauritius'], lat:-20.2814, lon:57.5642, label:'Mauritius'},
   {keys:['seychelles'], lat:-4.6600, lon:55.4725, label:'Seychelles'},
@@ -21635,7 +21637,7 @@ const WORLD_PORTS = [
    ========================================================================== */
 function lookupKnownPort(name){
   const tenCang = String(name || '').split(',')[0];
-  const n = ' ' + norm(tenCang).replace(/[''`]/g,'').replace(/[,.]/g,' ').replace(/\s+/g,' ').trim() + ' ';
+  const n = ' ' + norm(tenCang).replace(/[''`]/g,'').replace(/[,.()]/g,' ').replace(/\s+/g,' ').trim() + ' ';
   /* Danh mục VNACCS có tên viết DÍNH ("Phnompenh") trong khi bảng này viết
      "phnom penh" — nên so thêm một lượt với khoảng trắng bỏ hết. */
   const gon = n.replace(/\s+/g,'');
@@ -21814,6 +21816,34 @@ async function geocode(name, loaiCangGoiY){
   }
   const stripped = norm(name).split(',')[0].trim();
   if(stripped && attempts.indexOf(stripped) < 0) attempts.push(stripped);
+  /* Danh mục viết kiểu "Tamatave (Toamasina)" = tên này (tên kia). Dịch vụ bản đồ
+     không hiểu dấu ngoặc nên tra cả chuỗi sẽ trượt: thử riêng phần TRƯỚC ngoặc,
+     rồi phần TRONG ngoặc (chỉ khi ngoặc có đóng — vài tên trong danh mục bị cắt
+     cụt như "Sulina (Port Et Zone"). */
+  {
+    const dau = name.split(',')[0];
+    const vtMo = dau.indexOf('(');
+    if(vtMo > 0){
+      const truoc = dau.slice(0, vtMo).trim();
+      if(truoc && attempts.indexOf(truoc) < 0) attempts.push(truoc);
+      const vtDong = dau.indexOf(')', vtMo);
+      if(vtDong > vtMo + 1){
+        const trong = dau.slice(vtMo + 1, vtDong).trim();
+        if(trong && attempts.indexOf(trong) < 0) attempts.push(trong);
+      }
+    }
+  }
+  /* Danh mục hải quan viết "Port Au Prince", dịch vụ bản đồ lại lưu "Port-au-Prince":
+     thử thêm cách viết có gạch nối, và ngược lại. */
+  const tenDau = name.split(',')[0].trim();
+  if(/\s/.test(tenDau)){
+    const noi = tenDau.replace(/\s+/g, '-');
+    if(attempts.indexOf(noi) < 0) attempts.push(noi);
+  }
+  if(tenDau.indexOf('-') >= 0){
+    const cach = tenDau.replace(/-/g, ' ');
+    if(attempts.indexOf(cach) < 0) attempts.push(cach);
+  }
 
   let hardError = null;
   for(const q of attempts){
